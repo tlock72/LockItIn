@@ -66,7 +66,7 @@ In the app, everyone sees a pop-up when someone else locks in a score or wins th
 - Anyone who has the link can add themselves, so share it only with family.
 - **Score reading:** `parseShare()` in [`app.js`](app.js) reads the score from pasted text.
   - MapTap reads its "Final score" line.
-  - Roadle reads the miles driven from the "🚗 155 / 314 mi" line: the most miles wins the day. The route length (it changes every day) and the answer squares are kept too, for the chat and the **On the road** table (average miles, % of the way, longest drive, times reaching London).
+  - Roadle reads the miles driven from the "🚗 155 / 314 mi" line: the most miles wins the day. Because each day's route is a different length, Roadle's average and form line use the % of the way to London instead of miles. The route length (it changes every day) and the answer squares are kept too, for the chat and the **On the road** table (average miles, % of the way, longest drive, times reaching London).
   - Krillion reads the score line under "Krillion #…" and counts each answer's tier from the emoji: 🫧 Plankton, 🐟 Schooler, 🦑 Rare, 🏮 Deep Cut. The emoji for Blanks and One in a Krillion are learned automatically the first time they appear. Tier counts appear in **Krillion catches** on the Krillion leaderboard and on your profile.
   - If a game changes its share text, add a pattern there.
 - **After changing app files:** bump `VERSION` in [`sw.js`](sw.js) so installed copies update.

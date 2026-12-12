@@ -273,7 +273,7 @@ function rowsFor(gid, fromDate, toDate) {
 }
 function byDate(gid, fromDate, toDate) {
   const out = {};
-  for (const r of rowsFor(gid, fromDate, toDate)) (out[r.play_date] = out[r.play_date] || []).push({ uid: r.player_id, s: Number(r.score), d: r.play_date });
+  for (const r of rowsFor(gid, fromDate, toDate)) (out[r.play_date] = out[r.play_date] || []).push({ uid: r.player_id, s: Number(r.score), d: r.play_date, p: roadPct(r) });
   return out;
 }
 function rankDay(list, g) {
@@ -305,22 +305,27 @@ function gameTable(gid, from, to, everyone) {
   for (const [date, list] of Object.entries(byDate(gid, from, to))) {
     const multi = decided(date, list.length), ranked = rankDay(list, g), drew = ranked.filter((e) => e.rank === 1).length > 1;
     for (const e of ranked) {
-      const r = (t[e.uid] = t[e.uid] || { uid: e.uid, played: 0, total: 0, best: null, bestDate: null, wins: 0, draws: 0 });
+      const r = (t[e.uid] = t[e.uid] || { uid: e.uid, played: 0, total: 0, best: null, bestDate: null, wins: 0, draws: 0, pSum: 0, pN: 0 });
       r.played++; r.total += e.s;
+      if (e.p != null) { r.pSum += e.p; r.pN++; }
       if (r.best == null || better(g, e.s, r.best)) { r.best = e.s; r.bestDate = date; }
       if (multi && e.rank === 1) drew ? r.draws++ : r.wins++;
     }
   }
   // everyone: include family members with no scores yet, so the board shows the whole family
-  if (everyone) for (const uid of Object.keys(players)) t[uid] = t[uid] || { uid, played: 0, total: 0, best: null, bestDate: null, wins: 0, draws: 0 };
+  if (everyone) for (const uid of Object.keys(players)) t[uid] = t[uid] || { uid, played: 0, total: 0, best: null, bestDate: null, wins: 0, draws: 0, pSum: 0, pN: 0 };
+  // Roadle's route is a different length every day, so its average (and form line) is the % of the way to London,
+  // not miles. Scores typed in without the pasted result have no route length and are left out of the average.
+  const road = gid === "roadle";
   return Object.values(t).map((r) => ({
-    ...r, avg: r.played ? r.total / r.played : null, streak: r.played ? gameStreak(r.uid, gid) : 0,
-    form: rowsFor(gid).filter((x) => x.player_id === r.uid).sort((a, b) => (a.play_date < b.play_date ? -1 : 1)).slice(-10).map((x) => Number(x.score)),
+    ...r, avg: road ? (r.pN ? r.pSum / r.pN : null) : r.played ? r.total / r.played : null, streak: r.played ? gameStreak(r.uid, gid) : 0,
+    form: rowsFor(gid).filter((x) => x.player_id === r.uid).sort((a, b) => (a.play_date < b.play_date ? -1 : 1)).map((x) => (road ? roadPct(x) : Number(x.score))).filter((v) => v != null).slice(-10),
   }));
 }
 function sparkline(vals, g) {
   if (vals.length < 2) return '<span class="muted">–</span>';
-  const W = 72, H = 22, lo = g.max_score ? 0 : Math.min(...vals), hi = g.max_score ? Number(g.max_score) : Math.max(...vals);
+  const road = g.id === "roadle"; // Roadle's form is % of the way, 0 to 100
+  const W = 72, H = 22, lo = road || g.max_score ? 0 : Math.min(...vals), hi = road ? 100 : g.max_score ? Number(g.max_score) : Math.max(...vals);
   const span = hi - lo || 1;
   const pts = vals.map((v, i) => [2 + (i * (W - 4)) / (vals.length - 1), H - 2 - ((g.better === "low" ? hi - v : v - lo) / span) * (H - 4)]);
   const last = pts[pts.length - 1];
@@ -562,39 +567,40 @@ function renderBoards() {
   const second = sk === "wins" ? (a, b) => cmp("draws")(a, b) || cmp("avg")(a, b) : cmp("wins");
   rows.sort((a, b) => cmp(sk)(a, b) || second(a, b) || b.played - a.played);
   rows.forEach((r, i, a) => (r.rank = i && a[i - 1][sk] === r[sk] && (sk !== "wins" || a[i - 1].draws === r.draws) ? a[i - 1].rank : i + 1));
-  const label = { avg: "average score", best: "best score", total: "total points", wins: "days won", draws: "draws", played: "games played", streak: "current streak" }[sk];
+  const road = g.id === "roadle", fmtAvg = (v) => (road ? fmtPct(v) : fmt(v));
+  const label = { avg: road ? "average % of the way" : "average score", best: "best score", total: "total points", wins: "days won", draws: "draws", played: "games played", streak: "current streak" }[sk];
   $("#rankNote").textContent = `Ranked by ${label} · ${when}`;
 
   const valOf = (r) => sk === "wins" ? `${r.wins} ${r.wins === 1 ? "day" : "days"}${drawsTag(r.draws)}`
     : sk === "draws" ? `🤝 ${r.draws}`
     : sk === "streak" ? (r.streak ? `🔥 ${r.streak}` : "–")
-    : r[sk] == null ? "–" : fmt(r[sk]);
+    : r[sk] == null ? "–" : sk === "avg" ? fmtAvg(r[sk]) : fmt(r[sk]);
   $("#podium").innerHTML = rows.some((r) => r.played) ? podiumHTML(rows, valOf) : "";
 
   // running stats tiles
   const period = rowsFor(g.id, from, to);
   let hi = null; for (const r of period) if (!hi || better(g, Number(r.score), Number(hi.score))) hi = r;
-  const famAvg = period.length ? period.reduce((s, r) => s + Number(r.score), 0) / period.length : null;
+  const famAvg = road ? avgOf(period.map(roadPct).filter((v) => v != null)) : period.length ? period.reduce((s, r) => s + Number(r.score), 0) / period.length : null;
   const mostWins = rows.slice().sort((a, b) => b.wins - a.wins || b.draws - a.draws)[0];
   const longest = rows.slice().sort((a, b) => b.streak - a.streak)[0];
   const tile = (v, l, s) => `<div class="tile"><span class="label">${l}</span><span class="v">${v}</span><span class="s">${s}</span></div>`;
   $("#tiles").innerHTML = period.length
     ? tile(hi ? fmt(hi.score) : "–", low ? "Lowest score" : "Top score", hi ? `${esc(nameOf(hi.player_id))} · ${nice(hi.play_date, { month: "short", day: "numeric" })}` : "")
-      + tile(fmt(famAvg), "Family average", `${period.length} scores posted`)
+      + tile(fmtAvg(famAvg), road ? "Family average (of the way)" : "Family average", `${period.length} scores posted`)
       + tile(mostWins && mostWins.wins ? mostWins.wins : "–", "Most wins", mostWins && mostWins.wins ? esc(nameOf(mostWins.uid)) + (mostWins.draws ? ` · ${mostWins.draws} 🤝` : "") : "No wins yet")
       + tile(longest && longest.streak ? `🔥 ${longest.streak}` : "–", "Hot streak", longest && longest.streak ? `${esc(nameOf(longest.uid))} · days in a row` : "Nobody on a streak")
     : "";
 
   // table
-  const head = `<tr><th>#</th><th>Player</th>${sortHead("avg", "Avg", sk === "avg")}${sortHead("best", "Best", sk === "best")}${low ? "" : sortHead("total", "Total", sk === "total")}${sortHead("wins", "Wins", sk === "wins")}${sortHead("draws", "🤝", sk === "draws")}${sortHead("played", "Played", sk === "played")}${sortHead("streak", "🔥", sk === "streak")}<th>Form</th></tr>`;
+  const head = `<tr><th>#</th><th>Player</th>${sortHead("avg", road ? "Avg %" : "Avg", sk === "avg")}${sortHead("best", "Best", sk === "best")}${low ? "" : sortHead("total", "Total", sk === "total")}${sortHead("wins", "Wins", sk === "wins")}${sortHead("draws", "🤝", sk === "draws")}${sortHead("played", "Played", sk === "played")}${sortHead("streak", "🔥", sk === "streak")}<th>Form</th></tr>`;
   $("#board").innerHTML = rows.some((r) => r.played)
     ? `<table><thead>${head}</thead><tbody>${rows.map((r) => `<tr class="${r.uid === me.id ? "me" : ""}">
         <td class="rank ${MEDAL[r.rank] ? "" : "plain"}">${MEDAL[r.rank] || r.rank}</td>
         <td class="pl">${person(r.uid)}</td>
-        <td>${fmt(r.avg)}</td><td>${fmt(r.best)}</td>${low ? "" : `<td>${r.played ? fmt(r.total) : "–"}</td>`}<td>${r.wins}</td><td>${r.draws || "–"}</td><td>${r.played}</td><td>${r.streak || "–"}</td>
+        <td>${fmtAvg(r.avg)}</td><td>${fmt(r.best)}</td>${low ? "" : `<td>${r.played ? fmt(r.total) : "–"}</td>`}<td>${r.wins}</td><td>${r.draws || "–"}</td><td>${r.played}</td><td>${r.streak || "–"}</td>
         <td class="spark">${sparkline(r.form, g)}</td></tr>`).join("")}</tbody></table>`
     : `<div class="empty"><b>No ${esc(g.name)} scores ${st.period === "all" ? "yet" : esc(when)}</b>Play today's ${esc(g.name)} and lock in your score to get on the board.</div>`;
-  $("#boardNote").textContent = `A day is won once everyone has played it or the day is over, and needs at least two players; sharing the top score is a draw (🤝). Form shows each person's last 10 ${g.name} scores. Tap a column to re-rank the table and podium.`;
+  $("#boardNote").textContent = `A day is won once everyone has played it or the day is over, and needs at least two players; sharing the top score is a draw (🤝). ${road ? "The day goes to the most miles. The route is a different length each day, so Avg % and Form show how far along the road you got." : `Form shows each person's last 10 ${g.name} scores.`} Tap a column to re-rank the table and podium.`;
 
   // Krillion: answer tiers (from pasted results)
   const kw = $("#krill"), kh = $("#krillH");
@@ -604,11 +610,11 @@ function renderBoards() {
     for (const r of period) if (mt ? r.details && r.details.rounds : roadPct(r) != null) (by[r.player_id] = by[r.player_id] || []).push(r);
     const st2 = Object.fromEntries(Object.keys(by).map((u) => [u, roundStats(g.id, by[u])]));
     const fam = roundStats(g.id, Object.values(by).flat());
-    const ids = Object.keys(st2).sort((a, b) => mt ? st2[b].avg - st2[a].avg : st2[b].miles - st2[a].miles);
+    const ids = Object.keys(st2).sort((a, b) => mt ? st2[b].avg - st2[a].avg : st2[b].pct - st2[a].pct);
     kh.textContent = mt ? "Per guess" : "On the road";
     const cols = mt
       ? [["Avg per guess", (x) => fmt(x.avg)], ["Best guess", (x) => fmt(x.best)], ["Guesses", (x) => x.n]]
-      : [["Avg miles", (x) => fmtMi(x.miles)], ["Avg of the way", (x) => fmtPct(x.pct)], ["Longest drive", (x) => fmtMi(x.best)], ["Reached London", (x) => x.home], ["Drives", (x) => x.n]];
+      : [["Avg % of the way", (x) => fmtPct(x.pct)], ["Longest drive", (x) => fmtMi(x.best)], ["Reached London", (x) => x.home], ["Drives", (x) => x.n]];
     kw.innerHTML = ids.length
       ? `<table class="catches"><thead><tr><th></th><th>Player</th>${cols.map((c) => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody>
         ${ids.map((u) => `<tr class="${u === me.id ? "me" : ""}"><td></td><td class="pl">${person(u)}</td>${cols.map((c) => `<td>${c[1](st2[u])}</td>`).join("")}</tr>`).join("")}
