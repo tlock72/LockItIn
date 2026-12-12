@@ -1882,7 +1882,15 @@ async function boot() {
     try { const c = new URL(e.data.url).searchParams.get("comment"); if (c) openCommentLink(c); } catch (err) {}
   });
   wire();
-  if (!cfg.supabaseUrl || !cfg.supabaseAnonKey || !window.supabase) { show("screen-setup"); return; }
+  if (!cfg.supabaseUrl || !cfg.supabaseAnonKey || !window.supabase) {
+    // Set up, but the app's files didn't all load (usually no signal): say so, with a retry, instead of the setup note.
+    if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
+      $("#setupH").textContent = "Can't load LockItIn";
+      $("#setupP").textContent = "Part of the app didn't load, usually because of a weak connection. Check your internet and try again.";
+      $("#setupRetry").hidden = false;
+    }
+    show("screen-setup"); return;
+  }
   sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
   try {
     const { data } = await sb.auth.getSession();

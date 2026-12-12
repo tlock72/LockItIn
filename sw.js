@@ -1,8 +1,8 @@
 // LockItIn service worker: keeps the app shell available offline and loads fast.
 // Bump VERSION whenever you change app files so phones pick up the update.
-const VERSION = "lockitin-v64";
+const VERSION = "lockitin-v65";
 const SHELL = [
-  "./", "index.html", "styles.css", "app.js", "config.js",
+  "./", "index.html", "styles.css", "app.js", "config.js", "vendor/supabase.js",
   "manifest.webmanifest", "icons/icon.svg", "icons/glyph.svg", "icons/icon-192.png", "icons/apple-touch-icon.png",
   "xmas.css", "xmas.js", "icons/icon-xmas.svg", "icons/santa.svg", "icons/santa-hat.svg", "icons/xmas-192.png", "icons/xmas-apple-touch-icon.png"
 ];

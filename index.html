@@ -31,8 +31,9 @@
 <section id="screen-setup" class="screen center" hidden>
   <div class="brand big"><span class="logo" aria-hidden="true"></span><span class="word" role="img" aria-label="LockItIn"><span aria-hidden="true">L</span><span aria-hidden="true">o</span><span aria-hidden="true">c</span><span aria-hidden="true">k</span><span aria-hidden="true">I</span><span aria-hidden="true">t</span><span aria-hidden="true">I</span><span aria-hidden="true">n</span></span></div>
   <div class="panel narrow">
-    <h2>Almost ready</h2>
-    <p>This copy of LockItIn isn't connected to a database yet. Add the Supabase URL and public key to <code>config.js</code>, then reload.</p>
+    <h2 id="setupH">Almost ready</h2>
+    <p id="setupP">This copy of LockItIn isn't connected to a database yet. Add the Supabase URL and public key to <code>config.js</code>, then reload.</p>
+    <button class="btn" type="button" id="setupRetry" hidden onclick="location.reload()">Try again</button>
   </div>
 </section>
 
@@ -280,7 +281,7 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
 <script src="xmas.js"></script>
 <script src="app.js"></script>
