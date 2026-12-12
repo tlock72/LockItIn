@@ -290,8 +290,11 @@ do $$ begin alter publication supabase_realtime add table players; exception whe
 insert into games (id, name, url, better, max_score, sort) values
   ('krillion',   'Krillion',   'https://krillion.io',    'high', 700,   1),
   ('maptap',     'MapTap',     'https://www.maptap.gg',  'high', 1000,  2),
-  ('timeguessr', 'TimeGuessr', 'https://timeguessr.com', 'high', 50000, 3)
+  ('roadle',     'Roadle',     'https://roadle.app/england/', 'high', null, 3)
 on conflict (id) do nothing;
+-- Roadle replaced TimeGuessr (Dec 2026). TimeGuessr's old scores stay saved; the game is just hidden.
+update games set active = false where id = 'timeguessr';
+update games set active = true, sort = 3 where id = 'roadle';
 -- Farflung was in the first version; it's not one of the family's games.
 delete from games where id = 'farflung' and not exists (select 1 from scores where game_id = 'farflung');
 update games set sort = 2 where id = 'maptap';

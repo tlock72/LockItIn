@@ -1,7 +1,7 @@
 {
   "name": "LockItIn",
   "short_name": "LockItIn",
-  "description": "The family leaderboard for Krillion, MapTap and TimeGuessr.",
+  "description": "The family leaderboard for Krillion, MapTap and Roadle.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

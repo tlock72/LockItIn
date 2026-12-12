@@ -4,7 +4,7 @@
   --bg:#F4F2FF; --surface:#FFFFFF; --ink:#1C1838; --muted:#6B6890; --line:#E2DEF5; --soft:#ECE8FF;
   --accent:#5B3DF5; --accent-2:#FF5C8A; --accent-ink:#FFFFFF; --bad:#D92D20; --ok:#12A16B;
   --gold:#F2B21B; --silver:#A9B2C3; --bronze:#D08A4E;
-  --krillion:#FF5C8A; --maptap:#12A16B; --timeguessr:#F29A1F; --other:#1FA2FF;
+  --krillion:#FF5C8A; --maptap:#12A16B; --roadle:#F29A1F; --other:#1FA2FF;
   --shadow:0 1px 0 rgba(28,24,56,.04), 0 8px 24px -12px rgba(60,40,160,.25);
   --f-display:"Bricolage Grotesque","Avenir Next",system-ui,sans-serif;
   --f-body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -15,7 +15,7 @@
   --bg:#120F24; --surface:#1D1938; --ink:#F1EEFF; --muted:#A7A2CC; --line:#2E2950; --soft:#262046;
   --accent:#8F7BFF; --accent-2:#FF7BA3; --accent-ink:#120F24; --bad:#FF7A70; --ok:#3DD69A;
   --gold:#FFC93D; --silver:#C3CAD8; --bronze:#E3A46E;
-  --krillion:#FF7BA3; --maptap:#3DD69A; --timeguessr:#FFB347; --other:#5AC2FF;
+  --krillion:#FF7BA3; --maptap:#3DD69A; --roadle:#FFB347; --other:#5AC2FF;
   --shadow:0 1px 0 rgba(0,0,0,.2), 0 10px 30px -14px rgba(0,0,0,.6);
   color-scheme:dark;
 }}
@@ -43,7 +43,7 @@ button{font-family:inherit}
 .word span{display:inline-block;text-shadow:0 2px 0 rgba(28,24,56,.16);transform:rotate(var(--tilt,0deg)) translateY(var(--lift,0));transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
 .word span:nth-child(1){color:var(--accent);--tilt:-6deg}
 .word span:nth-child(2){color:var(--krillion);--tilt:4deg;--lift:-1px}
-.word span:nth-child(3){color:var(--timeguessr);--tilt:-3deg}
+.word span:nth-child(3){color:var(--roadle);--tilt:-3deg}
 .word span:nth-child(4){color:var(--maptap);--tilt:5deg;--lift:1px}
 .word span:nth-child(5){color:var(--other);--tilt:-5deg;--lift:-2px}
 .word span:nth-child(6){color:var(--gold);--tilt:4deg}
@@ -605,7 +605,7 @@ td.spark svg{display:block}
 .ptr-dot{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;transform:rotate(var(--a)) translateY(-28px) scale(0);transition:transform .18s cubic-bezier(.3,1.6,.5,1)}
 .d1{--a:-60deg;background:var(--krillion,#ff4fa3)}
 .d2{--a:0deg;background:var(--maptap,#22c55e)}
-.d3{--a:60deg;background:var(--timeguessr,#ff8a1f)}
+.d3{--a:60deg;background:var(--roadle,#ff8a1f)}
 .ptr.c1 .d1,.ptr.c2 .d2,.ptr.c3 .d3{transform:rotate(var(--a)) translateY(-28px) scale(1)}
 .ptr-label{margin-top:6px;font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap;opacity:calc(var(--p) * 1.4 - .3)}
 .ptr.ready .ptr-lock{animation:ptrready .3s}
@@ -671,14 +671,7 @@ textarea.comment{min-height:64px}
 #replyX{font:inherit;font-size:20px;line-height:1;background:var(--soft);border:0;border-radius:999px;width:28px;height:28px;cursor:pointer;color:var(--ink);flex:none}
 /* Score breakdowns and spoilers in the day chat */
 .bb p.brk{font-size:15px;font-weight:800;letter-spacing:.01em;font-variant-numeric:tabular-nums}
-.bb p.brk + p, .tgt + p{margin-top:4px}
-.tgt{width:auto;border-collapse:collapse;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;margin:2px 0}
-.tgt td{padding:1px 0 1px 10px;text-align:right;border-bottom:0}
-.tgt td:first-child{padding-left:0;opacity:.6;text-align:left}
-.tgt td{padding-left:14px}
-.tgt thead td{font-size:13px;padding-bottom:2px}
-.tgt tfoot td{font-size:15px;font-weight:800;padding-top:4px;border-top:1px solid currentColor;border-top-color:color-mix(in srgb,currentColor 25%,transparent)}
-.tgt tfoot td:first-child{border-top:0}
+.bb p.brk + p{margin-top:4px}
 .stag.sp{background:color-mix(in srgb,#7c3aed 16%,transparent);color:#7c3aed}
 .stag + .stag.sp{margin-left:4px}
 .bub.spoil:not(.me) .bb{background:color-mix(in srgb,#7c3aed 10%,var(--soft));border:1px dashed color-mix(in srgb,#7c3aed 45%,transparent)}

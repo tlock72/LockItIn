@@ -4,11 +4,11 @@
 
 const cfg = window.LOCKITIN_CONFIG || {};
 const COLORS = ["#FF5C8A", "#5B3DF5", "#12A16B", "#F29A1F", "#1FA2FF", "#D63DC8", "#00A99D", "#FF7A45", "#8B5E3C", "#E5484D"];
-const KNOWN = ["krillion", "maptap", "timeguessr"];
+const KNOWN = ["krillion", "maptap", "roadle"];
 const ICONS = {
   krillion: '<path d="M2 7c2-2.5 4-2.5 6 0s4 2.5 6 0 4-2.5 6 0"/><path d="M2 12c2-2.5 4-2.5 6 0s4 2.5 6 0 4-2.5 6 0"/><path d="M2 17c2-2.5 4-2.5 6 0s4 2.5 6 0 4-2.5 6 0"/>',
   maptap: '<path d="M12 21.5s7-6 7-11.5a7 7 0 0 0-14 0c0 5.5 7 11.5 7 11.5z"/><circle cx="12" cy="10" r="2.6"/>',
-  timeguessr: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+  roadle: '<path d="M9 3 5 21"/><path d="M15 3l4 18"/><path d="M12 5v2.5M12 11v2.5M12 17v2.5"/>',
 };
 const MEDAL = { 1: "🥇", 2: "🥈", 3: "🥉" };
 // Christmas edition (xmas.css / xmas.js). Remove class="xmas" from <body> to switch it off.
@@ -201,39 +201,34 @@ function parseMapTap(text) {
   const rounds = [...before.matchAll(/(?:^|[^\d,.])(\d{1,3})\s*(?=\p{Extended_Pictographic})/gu)].map((m) => +m[1]).filter((n) => n <= 100);
   return rounds.length ? { score: num(fm[1]), rounds } : null;
 }
-// TimeGuessr share: "TimeGuessr #1256 — 29,162/50,000" then a line per round:
-// "1️⃣ 🏆7,816 · 📅 0y · 🌍 1105.8km"
-function parseTimeGuessr(text) {
+// Roadle share: "Roadle England #28 · Newcastle → London", then
+// "🚗 155 / 314 mi, 159 miles from London, past Doncaster", then one square per answer "🟧🟧🟥🟧🟥🟥🟧".
+// The score is the miles driven (155). The route length (314) changes every day, so it's kept alongside.
+function parseRoadle(text) {
   const t = String(text || "");
-  const sm = t.match(/([\d,]+)\s*\/\s*50,?000/);
+  const sm = t.match(/([\d,.]+)\s*\/\s*([\d,.]+)\s*mi\b/i);
   if (!sm) return null;
-  const rounds = [];
-  for (const line of t.split(/\r?\n/)) {
-    const y = line.match(/📅\s*(\d+)\s*y/u), d = line.match(/🌍\s*([\d,.]+)\s*(km|m|mi)\b/iu);
-    if (!y && !d) continue;
-    const sc = line.match(/🏆\s*([\d,]+)/u);
-    let km = d ? num(d[1]) : null;
-    if (d && /^m$/i.test(d[2])) km /= 1000;
-    if (d && /^mi$/i.test(d[2])) km *= 1.609344;
-    rounds.push({ score: sc ? num(sc[1]) : null, years: y ? +y[1] : null, km: km != null ? Math.round(km * 10) / 10 : null });
-  }
-  return rounds.length ? { score: num(sm[1]), rounds } : null;
+  const hm = t.match(/roadle\s+([^\n#]*?)\s*#\s*(\d+)\s*[·•\-–—]?\s*([^\n🚗]*)/iu);
+  const after = t.slice(sm.index + sm[0].length).split(/roadle/i)[0].replace(/https?:\/\/\S+/gi, " ");
+  const line = graphemes(after).filter((g) => /^[\u{1F7E0}-\u{1F7EB}⬛⬜]/u.test(g)).join("");
+  const route = hm && hm[3].trim() ? hm[3].trim().slice(0, 60) : null;
+  return { score: num(sm[1]), total: num(sm[2]), puzzle: hm ? +hm[2] : null, route, line };
 }
 const avgOf = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-const fmtKm = (k) => (k == null ? "–" : `${k >= 100 ? Math.round(k).toLocaleString() : (Math.round(k * 10) / 10).toLocaleString()} km`);
-const fmtYrs = (y) => (y == null ? "–" : `${(Math.round(y * 10) / 10).toLocaleString()} yrs`);
-// Per-round stats for one player's rows (MapTap guesses, TimeGuessr rounds)
+const fmtMi = (m) => (m == null ? "–" : `${fmt(m)} mi`);
+const fmtPct = (p) => (p == null ? "–" : `${Math.round(p)}%`);
+// How far along the road a Roadle score got, as a % of that day's route (null if the route length wasn't pasted).
+const roadPct = (r) => (r && r.details && r.details.total > 0 ? Math.min(100, (Number(r.score) / r.details.total) * 100) : null);
+// Per-round stats for one player's rows (MapTap guesses, Roadle drives)
 function roundStats(gid, rows) {
   const out = { games: 0, n: 0 };
   if (gid === "maptap") {
     const g = rows.flatMap((r) => (r.details && r.details.rounds) || []).filter((x) => typeof x === "number");
     out.games = rows.filter((r) => r.details && r.details.rounds).length;
     Object.assign(out, { n: g.length, avg: avgOf(g), best: g.length ? Math.max(...g) : null });
-  } else if (gid === "timeguessr") {
-    const rs = rows.flatMap((r) => (r.details && r.details.rounds) || []);
-    out.games = rows.filter((r) => r.details && r.details.rounds).length;
-    const yrs = rs.map((x) => x.years).filter((x) => x != null), kms = rs.map((x) => x.km).filter((x) => x != null);
-    Object.assign(out, { n: rs.length, yrs: avgOf(yrs), km: avgOf(kms), exact: yrs.filter((x) => x === 0).length });
+  } else if (gid === "roadle") {
+    const rs = rows.filter((r) => roadPct(r) != null), mi = rs.map((r) => Number(r.score));
+    Object.assign(out, { games: rs.length, n: rs.length, miles: avgOf(mi), pct: avgOf(rs.map(roadPct)), best: mi.length ? Math.max(...mi) : null, home: rs.filter((r) => roadPct(r) >= 100).length });
   }
   return out;
 }
@@ -256,7 +251,7 @@ function parseShare(gameId, text) {
   const specific = {
     maptap: [/final\s*score\s*[:\-]?\s*([\d,]+)/i],
     krillion: [/([\d,]+)\s*(?:pts|points)\b/i, /([\d,]+)\s*\/\s*700\b/, /score\s*[:\-]?\s*([\d,]+)/i, { re: /([\d,]+)\s*(?:m|meters|metres)\b/i, f: (v) => v / 10 }],
-    timeguessr: [/([\d,]+)\s*\/\s*50,?000/, /total\s*(?:score)?\s*[:\-]?\s*([\d,]+)/i],
+    roadle: [/([\d,.]+)\s*\/\s*[\d,.]+\s*mi\b/i, /([\d,.]+)\s*(?:mi|miles)\b/i],
   }[gameId] || [];
   const generic = [/final\s*score\s*[:\-]?\s*([\d,.]+)/i, /score\s*[:\-]?\s*([\d,.]+)/i, /([\d,.]+)\s*(?:pts|points)\b/i, /([\d,.]+)\s*\/\s*[\d,]+/];
   for (const r of [...specific, ...generic]) {
@@ -503,7 +498,7 @@ function renderToday() {
       return `<article class="${cls}" style="--gc:${gc(g.id)}">
         <div class="gtop"><h3>${icon(g.id)}<span class="gn">${esc(g.name)}</span></h3><span class="gtop-r">${talk}${link}${flip}</span></div>
         <div class="gwin">
-          <div class="champ">${champ}<div class="ctext"><div class="cflag">${many ? "🤝 It's a draw" : "🏆 Won the day"}</div><div class="cname">${esc(listNames(winners))}</div><div class="cscore">${fmt(top.s)}${g.max_score ? `<span class="of"> / ${fmt(g.max_score)}</span>` : ""}</div></div></div>
+          <div class="champ">${champ}<div class="ctext"><div class="cflag">${many ? "🤝 It's a draw" : "🏆 Won the day"}</div><div class="cname">${esc(listNames(winners))}</div><div class="cscore">${fmt(top.s)}${g.max_score ? `<span class="of"> / ${fmt(g.max_score)}</span>` : g.id === "roadle" ? `<span class="of"> mi</span>` : ""}</div></div></div>
           ${dayBoard(g, list)}
         </div>
       </article>`;
@@ -512,7 +507,7 @@ function renderToday() {
       <div class="gtop"><h3>${icon(g.id)}<span class="gn">${esc(g.name)}</span></h3><span class="gtop-r">${talk}${link}${flip}</span></div>
       <div class="gbody">
         ${mine
-          ? `<div class="mine"><span class="big">${fmt(mine.s)}</span>${g.max_score ? `<span class="of">/ ${fmt(g.max_score)}</span>` : ""}<span class="pill on">${outcome(list, me.id) === "draw" ? "🤝 =" : outcome(list, me.id) === "win" ? "👑 #" : "#"}${mine.rank} of ${list.length}</span></div>`
+          ? `<div class="mine"><span class="big">${fmt(mine.s)}</span>${g.max_score ? `<span class="of">/ ${fmt(g.max_score)}</span>` : g.id === "roadle" ? `<span class="of">mi</span>` : ""}<span class="pill on">${outcome(list, me.id) === "draw" ? "🤝 =" : outcome(list, me.id) === "win" ? "👑 #" : "#"}${mine.rank} of ${list.length}</span></div>`
           : `<div class="notyet">Not played yet</div>`}
         ${(() => { const d = mine && scores.get(`${me.id}|${g.id}|${today}`)?.details; return d && d.line ? `<div class="emojiline" title="${esc(tierLine(d.tiers))}">${esc(graphemes(d.line).slice(0, 7).join(""))}</div>` : ""; })()}
         ${dayBoard(g, list)}
@@ -603,22 +598,22 @@ function renderBoards() {
 
   // Krillion: answer tiers (from pasted results)
   const kw = $("#krill"), kh = $("#krillH");
-  kw.hidden = kh.hidden = !["krillion", "maptap", "timeguessr"].includes(g.id);
-  if (g.id === "maptap" || g.id === "timeguessr") {
+  kw.hidden = kh.hidden = !["krillion", "maptap", "roadle"].includes(g.id);
+  if (g.id === "maptap" || g.id === "roadle") {
     const mt = g.id === "maptap", by = {};
-    for (const r of period) if (r.details && r.details.rounds) (by[r.player_id] = by[r.player_id] || []).push(r);
+    for (const r of period) if (mt ? r.details && r.details.rounds : roadPct(r) != null) (by[r.player_id] = by[r.player_id] || []).push(r);
     const st2 = Object.fromEntries(Object.keys(by).map((u) => [u, roundStats(g.id, by[u])]));
     const fam = roundStats(g.id, Object.values(by).flat());
-    const ids = Object.keys(st2).sort((a, b) => mt ? st2[b].avg - st2[a].avg : (st2[a].km - st2[b].km) || (st2[a].yrs - st2[b].yrs));
-    kh.textContent = mt ? "Per guess" : "How close?";
+    const ids = Object.keys(st2).sort((a, b) => mt ? st2[b].avg - st2[a].avg : st2[b].miles - st2[a].miles);
+    kh.textContent = mt ? "Per guess" : "On the road";
     const cols = mt
       ? [["Avg per guess", (x) => fmt(x.avg)], ["Best guess", (x) => fmt(x.best)], ["Guesses", (x) => x.n]]
-      : [["Avg distance", (x) => fmtKm(x.km)], ["Avg years off", (x) => fmtYrs(x.yrs)], ["Spot-on years", (x) => x.exact], ["Rounds", (x) => x.n]];
+      : [["Avg miles", (x) => fmtMi(x.miles)], ["Avg of the way", (x) => fmtPct(x.pct)], ["Longest drive", (x) => fmtMi(x.best)], ["Reached London", (x) => x.home], ["Drives", (x) => x.n]];
     kw.innerHTML = ids.length
       ? `<table class="catches"><thead><tr><th></th><th>Player</th>${cols.map((c) => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody>
         ${ids.map((u) => `<tr class="${u === me.id ? "me" : ""}"><td></td><td class="pl">${person(u)}</td>${cols.map((c) => `<td>${c[1](st2[u])}</td>`).join("")}</tr>`).join("")}
         <tr class="famrow"><td></td><td class="pl">Family</td>${cols.map((c) => `<td>${c[1](fam)}</td>`).join("")}</tr></tbody></table>`
-      : `<div class="empty"><b>No round details yet</b>Paste your ${esc(g.name)} result when you lock in your score and we'll track ${mt ? "your average score per guess" : "your average distance and years off"}.</div>`;
+      : `<div class="empty"><b>No ${mt ? "round details" : "drives"} yet</b>Paste your ${esc(g.name)} result when you lock in your score and we'll track ${mt ? "your average score per guess" : "your miles and how far along the road you get"}.</div>`;
   }
   if (g.id === "krillion") {
     const tally = {}, fam = Object.fromEntries(KRILL_TIERS.map((t) => [t.k, 0]));
@@ -897,7 +892,7 @@ function watchForUpdates() {
 
 function openPost(gid, text, date) {
   st.post = gid || st.post || games[0].id;
-  st.krill = st.rounds = null;
+  st.krill = st.rounds = st.road = null;
   $("#paste").value = text || ""; $("#score").value = "";
   st.commentFor = null; $("#msg").textContent = ""; $("#msg").className = "msg";
   $("#date").value = date || todayStr(); $("#date").max = todayStr();
@@ -938,26 +933,21 @@ function renderPostGame() {
 function chatItems(gid, date) {
   const out = [];
   for (const r of rowsFor(gid, date)) if (r.play_date === date)
-    out.push({ id: `score:${r.player_id}`, uid: r.player_id, body: r.comment || "", line: breakdown(r), tg: r.game_id === "timeguessr" && r.details && Array.isArray(r.details.rounds) ? r.details.rounds : null, at: (r.comment && r.comment_at) || r.created_at || "", score: Number(r.score) });
+    out.push({ id: `score:${r.player_id}`, uid: r.player_id, body: r.comment || "", line: breakdown(r), at: (r.comment && r.comment_at) || r.created_at || "", score: Number(r.score) });
   for (const m of msgs.values()) if (m.game_id === gid && m.play_date === date)
     out.push({ id: m.id, uid: m.player_id, body: m.body, at: m.created_at || "", reply: m.reply_to, msg: true, spoiler: !!m.spoiler });
   return out.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
 }
 // What people actually said (score comments and messages), plus spoilers still hidden from me. For the 💬 count.
 const talkCount = (gid, date) => chatItems(gid, date).filter((e) => e.body).length + (hidden[`${gid}|${date}`] || 0);
-// A score as the chat shows it: Krillion's 7 answer emojis, or the points for each MapTap / TimeGuessr round, "= score".
-// TimeGuessr in the chat: a row per round with years off, distance and points, then the total.
-const fmtDist = (km) => (km == null ? "–" : km < 1 ? `${Math.round(km * 1000).toLocaleString()} m` : fmtKm(km));
-function tgTable(rounds, total) {
-  const rows = rounds.map((x, i) => `<tr><td>${i + 1}</td><td>${x && x.years != null ? `${fmt(x.years)}y` : "–"}</td><td>${esc(fmtDist(x && x.km))}</td><td>${fmt(x && x.score)}</td></tr>`).join("");
-  return `<table class="tgt"><thead><tr><td></td><td title="Years off">📅</td><td title="Distance off">🌍</td><td title="Points">🏆</td></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="3"></td><td>= ${fmt(total)}</td></tr></tfoot></table>`;
-}
+// A score as the chat shows it: Krillion's 7 answer emojis, the points for each MapTap guess, "= score",
+// or Roadle's answer squares and "= 155 / 314 mi".
 function breakdown(r) {
   const d = (r && r.details) || {}, total = `= ${fmt(Number(r.score))}`;
   if (r.game_id === "krillion" && d.line) return `${graphemes(d.line).slice(0, 7).join("")} ${total}`;
   const rs = Array.isArray(d.rounds) ? d.rounds : [];
   if (r.game_id === "maptap" && rs.length) return `${rs.map((x) => fmt(x)).join(" · ")} ${total}`;
-  if (r.game_id === "timeguessr" && rs.some((x) => x && x.score != null)) return `${rs.map((x) => fmt(x && x.score)).join(" · ")} ${total}`;
+  if (r.game_id === "roadle" && (d.line || d.total)) return `${d.line ? d.line + " " : ""}= ${fmt(Number(r.score))}${d.total ? ` / ${fmt(d.total)}` : ""} mi`;
   return null;
 }
 const iPlayed = (gid, date) => scores.has(`${me.id}|${gid}|${date}`);
@@ -1000,7 +990,7 @@ function renderChat() {
     const rk = isScore ? ranked.find((x) => x.uid === e.uid) : null;
     const tagS = isScore ? `<span class="stag">🔒 ${e.line ? "Locked in" : fmt(e.score)}${rk && ranked.length > 1 ? ` · ${MEDAL[rk.rank] || "#" + rk.rank}` : ""}</span>` : "";
     const tagSp = e.spoiler ? `<span class="stag sp">🙈 Spoiler</span>` : "";
-    const brk = e.tg && e.tg.length ? tgTable(e.tg, e.score) : e.line ? `<p class="brk">${esc(e.line)}</p>` : "";
+    const brk = e.line ? `<p class="brk">${esc(e.line)}</p>` : "";
     const bubble = (cls, cont, inner, meta) => `<div class="bub${mine ? " me" : ""}${cont ? " cont" : ""}${cls}" data-mid="${esc(e.id)}">
       ${mine ? "" : `<span class="bav">${cont ? "" : av(e.uid, "s")}</span>`}
       <div class="bwrap">
@@ -1151,20 +1141,15 @@ function weekStats(ws) {
   const kc = top(krill), dc = top(deep);
   if (kc) T("🌟", "One in a Krillion!", esc(listNames(kc.tied)), `caught ${kc.n} of the rarest answers`, kc.tied.length === 1 ? kc.uid : null);
   if (dc) T("🏮", "Deep-sea diver", `${dc.n} deep cuts`, esc(listNames(dc.tied)), dc.tied.length === 1 ? dc.uid : null);
-  // MapTap sharpest guess, TimeGuessr spot-on years and closest guess
-  let pin = null, km = null; const spot = {};
+  // MapTap sharpest guess, Roadle longest drive
+  let pin = null, drive = null;
   for (const r of rows) {
     const rs = (r.details && r.details.rounds) || [];
     if (r.game_id === "maptap") for (const x of rs) if (typeof x === "number" && (!pin || x > pin.v)) pin = { v: x, uid: r.player_id, d: r.play_date };
-    if (r.game_id === "timeguessr") for (const x of rs) {
-      if (x.years === 0) spot[r.player_id] = (spot[r.player_id] || 0) + 1;
-      if (x.km != null && (!km || x.km < km.v)) km = { v: x.km, uid: r.player_id, d: r.play_date };
-    }
+    if (r.game_id === "roadle" && (!drive || Number(r.score) > drive.v)) drive = { v: Number(r.score), uid: r.player_id, d: r.play_date, of: r.details && r.details.total };
   }
   if (pin) T("🎯", "Sharpest pin", `${pin.v}<small> / 100</small>`, `${esc(nameOf(pin.uid))} · MapTap, ${day(pin.d)}`, pin.uid);
-  const sp = top(spot);
-  if (sp) T("📅", "Time traveller", `${sp.n} spot-on ${sp.n === 1 ? "year" : "years"}`, `${esc(listNames(sp.tied))} · TimeGuessr`, sp.tied.length === 1 ? sp.uid : null);
-  if (km) T("🌍", "Closest guess", fmtKm(km.v), `${esc(nameOf(km.uid))} · TimeGuessr, ${day(km.d)}`, km.uid);
+  if (drive) T("🚗", "Longest drive", `${fmt(drive.v)}<small>${drive.of ? ` / ${fmt(drive.of)}` : ""} mi</small>`, `${esc(nameOf(drive.uid))} · Roadle, ${day(drive.d)}`, drive.uid);
   // Turning up: most scores posted, and anyone who never missed a game
   const posted = {}; for (const r of rows) posted[r.player_id] = (posted[r.player_id] || 0) + 1;
   const all = games.length * 7, perfect = fam.filter((u) => posted[u] === all);
@@ -1536,13 +1521,15 @@ function prefill() {
   msg.className = "msg";
   st.krill = st.post === "krillion" ? parseKrillion($("#paste").value) : null;
   if (st.krill && !st.krill.line) st.krill = null;
-  st.rounds = st.post === "maptap" ? parseMapTap($("#paste").value) : st.post === "timeguessr" ? parseTimeGuessr($("#paste").value) : null;
+  st.rounds = st.post === "maptap" ? parseMapTap($("#paste").value) : null;
+  st.road = st.post === "roadle" ? parseRoadle($("#paste").value) : null;
   const rx = st.rounds && roundStats(st.post, [{ details: st.rounds }]);
   if (v != null) {
     $("#score").value = v;
     msg.textContent = st.krill
       ? `Found it: ${fmt(v)}. ${tierLine(st.krill.tiers)}${st.krill.ok ? "" : " (some answers I couldn't place)"}`
-      : rx && rx.n ? `Found it: ${fmt(v)}. ${st.post === "maptap" ? `Avg ${fmt(rx.avg)} per guess` : `Avg ${fmtKm(rx.km)} away, ${fmtYrs(rx.yrs)} off`}`
+      : rx && rx.n ? `Found it: ${fmt(v)}. Avg ${fmt(rx.avg)} per guess`
+      : st.road && st.road.score === v ? `Found it: ${fmt(v)} miles${st.road.total ? ` of ${fmt(st.road.total)} (${fmtPct(Math.min(100, (v / st.road.total) * 100))} of the way)` : ""}. ${st.road.line}`
       : `Found it: ${fmt(v)}`;
   }
   else if ($("#paste").value.trim()) msg.textContent = "Couldn't spot a score in that. Type it in below.";
@@ -1568,7 +1555,11 @@ async function saveScore() {
   const old = scores.get(`${me.id}|${g.id}|${date}`);
   const comment_at = !comment ? null : old && old.comment === comment ? old.comment_at || null : new Date().toISOString();
   const row = { player_id: me.id, game_id: g.id, play_date: date, score: v, details: null, comment, comment_at };
-  if ((g.id === "maptap" || g.id === "timeguessr") && st.rounds && st.rounds.score === v) row.details = { rounds: st.rounds.rounds };
+  if (g.id === "maptap" && st.rounds && st.rounds.score === v) row.details = { rounds: st.rounds.rounds };
+  if (g.id === "roadle" && st.road && st.road.score === v) {
+    const { total, line, puzzle, route } = st.road;
+    row.details = { total, line, puzzle, route };
+  }
   if (g.id === "krillion" && st.krill && st.krill.score === v) {
     const { tiers, line, puzzle, map, ok } = st.krill;
     row.details = { tiers, line, puzzle, map, ok };
