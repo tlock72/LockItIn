@@ -216,7 +216,7 @@ function parseRoadle(text) {
 }
 const avgOf = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const fmtMi = (m) => (m == null ? "–" : `${fmt(m)} mi`);
-const fmtPct = (p) => (p == null ? "–" : `${Math.round(p)}%`);
+const fmtPct = (p) => (p == null ? "–" : `${(Math.round(p * 10) / 10).toFixed(1)}%`);
 // How far along the road a Roadle score got, as a % of that day's route (null if the route length wasn't pasted).
 const roadPct = (r) => (r && r.details && r.details.total > 0 ? Math.min(100, (Number(r.score) / r.details.total) * 100) : null);
 // Per-round stats for one player's rows (MapTap guesses, Roadle drives)
