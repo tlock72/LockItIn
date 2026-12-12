@@ -1455,8 +1455,19 @@ async function loadAll() {
     fetchAll("scores", "player_id,game_id,play_date,score,details,comment,comment_at,created_at").then((s) => { scores = new Map(s.map((r) => [key(r), tidyKrill(r)])); }),
   ]);
   allGames = g; games = g.filter((x) => x.active);
+  if (await swapToRoadle()) return loadAll();
   render(); checkWins(); render();
   maybeChampion();
+}
+// One-off (Dec 2026): Roadle replaces TimeGuessr. The first admin to open the app makes the swap in the
+// database; TimeGuessr's scores stay saved, the game is just hidden. Does nothing once Roadle exists.
+async function swapToRoadle() {
+  if (!me || !me.is_admin || allGames.some((x) => x.id === "roadle")) return false;
+  const tg = allGames.find((x) => x.id === "timeguessr");
+  const rows = [{ id: "roadle", name: "Roadle", url: "https://roadle.app/england/", better: "high", max_score: null, sort: tg ? tg.sort : allGames.length + 1, active: true }];
+  if (tg) rows.push({ ...tg, active: false });
+  const { error } = await sb.from("games").upsert(rows);
+  return !error;
 }
 let subscribed = false;
 function subscribe() {
