@@ -1467,7 +1467,9 @@ async function swapToRoadle() {
   const rows = [{ id: "roadle", name: "Roadle", url: "https://roadle.app/england/", better: "high", max_score: null, sort: tg ? tg.sort : allGames.length + 1, active: true }];
   if (tg) rows.push({ ...tg, active: false });
   const { error } = await sb.from("games").upsert(rows);
-  return !error;
+  if (error) { toast(`Couldn't switch to Roadle: ${errText(error, "check your connection")}`); return false; }
+  toast("Roadle is in! TimeGuessr is retired.");
+  return true;
 }
 let subscribed = false;
 function subscribe() {
