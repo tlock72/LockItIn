@@ -343,7 +343,7 @@ const drawsTag = (d) => (d ? ` <small class="drew">+${d} 🤝</small>` : "");
 
 // A day's ranking for one game, and whether the day is settled (everyone has played, or the day is over).
 function dayResult(g, date = todayStr()) {
-  const list = rankDay(rowsFor(g.id, date).filter((r) => r.play_date === date).map((r) => ({ uid: r.player_id, s: Number(r.score) })), g);
+  const list = rankDay(rowsFor(g.id, date).filter((r) => r.play_date === date).map((r) => ({ uid: r.player_id, s: Number(r.score), p: roadPct(r) })), g);
   const done = decided(date, list.length);
   return { list, done, winners: done ? list.filter((e) => e.rank === 1).map((e) => e.uid) : [] };
 }
@@ -464,7 +464,7 @@ function dayBoard(g, list) {
   const n = list.length;
   const rows = list.map((e, i) => {
     const h = n > 1 ? 1 - ((e.rank - 1) / (n - 1)) * 0.7 : 1; // level steps for a draw
-    return `<div role="listitem" class="dp p${i + 1} r${Math.min(e.rank, 4)}${e.rank === 1 && n > 1 ? " w" : ""}${e.uid === me.id ? " me" : ""}" title="${esc(nameOf(e.uid))}: ${fmt(e.s)}">
+    return `<div role="listitem" class="dp p${i + 1} r${Math.min(e.rank, 4)}${e.rank === 1 && n > 1 ? " w" : ""}${e.uid === me.id ? " me" : ""}" title="${esc(nameOf(e.uid))}: ${fmt(e.s)}${g.id === "roadle" ? ` mi${e.p != null ? `, ${fmtPct(e.p)} of the way` : ""}` : ""}">
       <span class="dprk" aria-hidden="true">${e.rank}</span><span class="dpm">${MEDAL[e.rank] || "#" + e.rank}</span>${av(e.uid, "s")}<span class="dpn">${esc(nameOf(e.uid))}</span><span class="dps">${fmt(e.s)}</span>
       <span class="dpstep" style="--h:${h.toFixed(2)}">${e.rank}</span></div>`;
   }).concat(rest.map((u, i) => `<div role="listitem" class="dp p${n + i + 1} none${u === me.id ? " me" : ""}" title="${esc(nameOf(u))}: not played yet">
@@ -503,7 +503,7 @@ function renderToday() {
       return `<article class="${cls}" style="--gc:${gc(g.id)}">
         <div class="gtop"><h3>${icon(g.id)}<span class="gn">${esc(g.name)}</span></h3><span class="gtop-r">${talk}${link}${flip}</span></div>
         <div class="gwin">
-          <div class="champ">${champ}<div class="ctext"><div class="cflag">${many ? "🤝 It's a draw" : "🏆 Won the day"}</div><div class="cname">${esc(listNames(winners))}</div><div class="cscore">${fmt(top.s)}${g.max_score ? `<span class="of"> / ${fmt(g.max_score)}</span>` : g.id === "roadle" ? `<span class="of"> mi</span>` : ""}</div></div></div>
+          <div class="champ">${champ}<div class="ctext"><div class="cflag">${many ? "🤝 It's a draw" : "🏆 Won the day"}</div><div class="cname">${esc(listNames(winners))}</div><div class="cscore">${fmt(top.s)}${g.max_score ? `<span class="of"> / ${fmt(g.max_score)}</span>` : g.id === "roadle" ? `<span class="of"> mi${top.p != null ? ` · ${fmtPct(top.p)}` : ""}</span>` : ""}</div></div></div>
           ${dayBoard(g, list)}
         </div>
       </article>`;
@@ -512,7 +512,7 @@ function renderToday() {
       <div class="gtop"><h3>${icon(g.id)}<span class="gn">${esc(g.name)}</span></h3><span class="gtop-r">${talk}${link}${flip}</span></div>
       <div class="gbody">
         ${mine
-          ? `<div class="mine"><span class="big">${fmt(mine.s)}</span>${g.max_score ? `<span class="of">/ ${fmt(g.max_score)}</span>` : g.id === "roadle" ? `<span class="of">mi</span>` : ""}<span class="pill on">${outcome(list, me.id) === "draw" ? "🤝 =" : outcome(list, me.id) === "win" ? "👑 #" : "#"}${mine.rank} of ${list.length}</span></div>`
+          ? `<div class="mine"><span class="big">${fmt(mine.s)}</span>${g.max_score ? `<span class="of">/ ${fmt(g.max_score)}</span>` : g.id === "roadle" ? `<span class="of">mi${mine.p != null ? ` · ${fmtPct(mine.p)}` : ""}</span>` : ""}<span class="pill on">${outcome(list, me.id) === "draw" ? "🤝 =" : outcome(list, me.id) === "win" ? "👑 #" : "#"}${mine.rank} of ${list.length}</span></div>`
           : `<div class="notyet">Not played yet</div>`}
         ${(() => { const d = mine && scores.get(`${me.id}|${g.id}|${today}`)?.details; return d && d.line ? `<div class="emojiline" title="${esc(tierLine(d.tiers))}">${esc(graphemes(d.line).slice(0, 7).join(""))}</div>` : ""; })()}
         ${dayBoard(g, list)}
