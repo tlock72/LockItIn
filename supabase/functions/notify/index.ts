@@ -123,11 +123,11 @@ async function announceWin(g: { id: string; name: string }, date: string, list: 
   });
 }
 
-// Run by a Supabase cron job every hour. Once a day is over (UK time), announce the winner of every game
+// Run by a Supabase cron job every hour. Once a day is over (Hong Kong time), announce the winner of every game
 // that 2+ people played, even if not everyone did. Days already announced are skipped.
-const ukDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(d);
+const hkDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Hong_Kong" }).format(d);
 async function endOfDay() {
-  const now = Date.now(), dates = [ukDate(new Date(now - 864e5)), ukDate(new Date(now - 2 * 864e5))];
+  const now = Date.now(), dates = [hkDate(new Date(now - 864e5)), hkDate(new Date(now - 2 * 864e5))];
   const [games, people, day, subs] = await Promise.all([
     db.from("games").select("id, name, better"),
     db.from("players").select("id, name"),

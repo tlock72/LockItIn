@@ -42,12 +42,12 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
-// LockItIn always runs on UK time (Europe/London), whatever time zone the device is in:
-// the day flips at UK midnight, weeks start on UK Monday, and times show as UK times.
-const UK = "Europe/London";
-const ukParts = () => Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: UK, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
-const todayStr = () => { const p = ukParts(); return `${p.year}-${p.month}-${p.day}`; };
-const ukHour = () => +ukParts().hour % 24;
+// LockItIn always runs on Hong Kong time (Asia/Hong_Kong), whatever time zone the device is in:
+// the day flips at Hong Kong midnight, weeks start on Hong Kong Monday, and times show as Hong Kong times.
+const HK = "Asia/Hong_Kong";
+const hkParts = () => Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: HK, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+const todayStr = () => { const p = hkParts(); return `${p.year}-${p.month}-${p.day}`; };
+const hkHour = () => +hkParts().hour % 24;
 const daysAgo = (n) => { const d = new Date(todayStr() + "T12:00:00"); d.setDate(d.getDate() - n); return ymd(d); };
 const nice = (d, opts) => new Date(d + "T12:00:00").toLocaleDateString(undefined, opts || { weekday: "long", month: "long", day: "numeric" });
 const fmt = (n) => (n == null || isNaN(n) ? "–" : (Math.round(n * 10) / 10).toLocaleString());
@@ -434,7 +434,7 @@ function render() {
 }
 
 function greeting() {
-  const h = ukHour();
+  const h = hkHour();
   if (XMAS) return h < 5 ? "Up late like Santa" : h < 12 ? "Merry morning" : h < 17 ? "Jolly afternoon" : "Festive evening";
   return h < 5 ? "Up late" : h < 12 ? "Morning" : h < 17 ? "Afternoon" : "Evening";
 }
@@ -958,7 +958,7 @@ function breakdown(r) {
   return null;
 }
 const iPlayed = (gid, date) => scores.has(`${me.id}|${gid}|${date}`);
-const timeOf = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: UK }); };
+const timeOf = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: HK }); };
 function chatItem(id) {
   if (!id) return null;
   if (id.startsWith("score:")) {
